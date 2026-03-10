@@ -25,6 +25,8 @@ const PLATFORM_LABELS = {
   youtube: 'YouTube',
   mastodon: 'Mastodon',
   tmdb: 'TMDB',
+  googletrends: 'Google Trends',
+  github: 'GitHub',
 };
 
 export default function ContentCard({ item }) {
@@ -72,7 +74,7 @@ export default function ContentCard({ item }) {
           {PLATFORM_LABELS[item.platform] || item.platform}
         </span>
 
-        {item.score != null && item.platform !== 'tmdb' && (
+        {item.score != null && item.platform !== 'tmdb' && item.platform !== 'googletrends' && item.platform !== 'github' && (
           <span className="meta-badge score">
             ▲ {formatNumber(item.score)}
           </span>
@@ -81,6 +83,49 @@ export default function ContentCard({ item }) {
         {item.score != null && item.platform === 'tmdb' && (
           <span className="meta-badge rating">
             ★ {item.score.toFixed(1)}
+          </span>
+        )}
+
+        {/* Google Trends traffic */}
+        {item.traffic && item.platform === 'googletrends' && (
+          <span className="meta-badge score">
+            🔥 {item.traffic}
+          </span>
+        )}
+
+        {/* Google Trends related news */}
+        {item.relatedNews && item.relatedNews.length > 0 && (
+          <span className="meta-badge comments">
+            📰 {item.relatedNews[0].source}
+          </span>
+        )}
+
+        {item.isNicheRelevant && (
+          <span className="meta-badge score">✓ Niche Match</span>
+        )}
+
+        {/* GitHub stars */}
+        {item.platform === 'github' && item.score != null && (
+          <span className="meta-badge score">
+            ⭐ {formatNumber(item.score)} today
+          </span>
+        )}
+
+        {item.totalStars != null && (
+          <span className="meta-badge">
+            ⭐ {formatNumber(item.totalStars)} total
+          </span>
+        )}
+
+        {item.forks != null && (
+          <span className="meta-badge comments">
+            🍴 {formatNumber(item.forks)}
+          </span>
+        )}
+
+        {item.language && (
+          <span className="meta-badge channel">
+            {item.language}
           </span>
         )}
 

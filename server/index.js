@@ -24,11 +24,13 @@ app.use('/api/niches', nichesRoutes);
 // Health check
 app.get('/api/health', (req, res) => {
   const configured = {
-    reddit: !!(process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET),
+    reddit: true,       // Free .json scraping — no key needed
+    hackernews: true,   // Free public API
+    mastodon: true,     // Free public API
+    googletrends: true, // Free RSS feed
+    github: true,       // Free page scraping
     youtube: !!process.env.YOUTUBE_API_KEY,
     tmdb: !!process.env.TMDB_API_KEY,
-    hackernews: true,
-    mastodon: true,
   };
   res.json({ status: 'ok', apis: configured });
 });

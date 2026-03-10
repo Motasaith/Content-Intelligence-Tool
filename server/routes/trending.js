@@ -5,8 +5,20 @@ const hackerNewsService = require('../services/hackernews');
 const mastodonService = require('../services/mastodon');
 const tmdbService = require('../services/tmdb');
 const youtubeService = require('../services/youtube');
+const googleTrendsService = require('../services/googletrends');
+const githubService = require('../services/github');
 
 const router = express.Router();
+
+const SERVICES = {
+  reddit: redditService,
+  hackernews: hackerNewsService,
+  mastodon: mastodonService,
+  tmdb: tmdbService,
+  youtube: youtubeService,
+  googletrends: googleTrendsService,
+  github: githubService,
+};
 
 // GET /api/trending/:niche - Get all trending data for a niche
 router.get('/:niche', async (req, res) => {
@@ -20,29 +32,21 @@ router.get('/:niche', async (req, res) => {
   const results = {};
   const errors = {};
 
-  // Run all API calls in parallel
-  const [reddit, hackernews, mastodon, tmdb, youtube] = await Promise.allSettled([
-    redditService.getTrending(nicheConfig),
-    hackerNewsService.getTrending(nicheConfig),
-    mastodonService.getTrending(nicheConfig),
-    tmdbService.getTrending(nicheConfig),
-    youtubeService.getTrending(nicheConfig),
-  ]);
+  const entries = Object.entries(SERVICES);
+  const settled = await Promise.allSettled(
+    entries.map(([, service]) => service.getTrending(nicheConfig))
+  );
 
-  if (reddit.status === 'fulfilled') results.reddit = reddit.value;
-  else errors.reddit = reddit.reason?.message || 'Failed';
-
-  if (hackernews.status === 'fulfilled') results.hackernews = hackernews.value;
-  else errors.hackernews = hackernews.reason?.message || 'Failed';
-
-  if (mastodon.status === 'fulfilled') results.mastodon = mastodon.value;
-  else errors.mastodon = mastodon.reason?.message || 'Failed';
-
-  if (tmdb.status === 'fulfilled') results.tmdb = tmdb.value;
-  else errors.tmdb = tmdb.reason?.message || 'Failed';
-
-  if (youtube.status === 'fulfilled') results.youtube = youtube.value;
-  else errors.youtube = youtube.reason?.message || 'Failed';
+  entries.forEach(([name], i) => {
+    if (settled[i].status === 'fulfilled') {
+      const data = settled[i].value;
+      if (Array.isArray(data) && data.length > 0) {
+        results[name] = data;
+      }
+    } else {
+      errors[name] = settled[i].reason?.message || 'Failed';
+    }
+  });
 
   res.json({
     niche: nicheConfig.label,
@@ -61,15 +65,7 @@ router.get('/:niche/:platform', async (req, res) => {
     return res.status(400).json({ error: `Unknown niche: ${niche}` });
   }
 
-  const services = {
-    reddit: redditService,
-    hackernews: hackerNewsService,
-    mastodon: mastodonService,
-    tmdb: tmdbService,
-    youtube: youtubeService,
-  };
-
-  const service = services[platform];
+  const service = SERVICES[platform];
   if (!service) {
     return res.status(400).json({ error: `Unknown platform: ${platform}` });
   }

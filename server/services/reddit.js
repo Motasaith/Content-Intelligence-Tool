@@ -1,52 +1,25 @@
+// Reddit FREE scraping — no API key needed!
+// Just append .json to any Reddit URL
 const fetch = require('node-fetch');
 
-let accessToken = null;
-let tokenExpiry = 0;
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-async function getAccessToken() {
-  const clientId = process.env.REDDIT_CLIENT_ID;
-  const clientSecret = process.env.REDDIT_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
-    throw new Error('Reddit API credentials not configured');
-  }
-
-  // Reuse token if still valid
-  if (accessToken && Date.now() < tokenExpiry) {
-    return accessToken;
-  }
-
-  const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-  const res = await fetch('https://www.reddit.com/api/v1/access_token', {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${auth}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'User-Agent': process.env.REDDIT_USER_AGENT || 'ContentIntelligenceTool/1.0',
-    },
-    body: 'grant_type=client_credentials',
-  });
-
-  if (!res.ok) throw new Error('Reddit auth failed');
-  const data = await res.json();
-  accessToken = data.access_token;
-  tokenExpiry = Date.now() + (data.expires_in - 60) * 1000;
-  return accessToken;
+function delay(ms) {
+  return new Promise((r) => setTimeout(r, ms));
 }
 
 async function getTrending(nicheConfig) {
-  const token = await getAccessToken();
-  const userAgent = process.env.REDDIT_USER_AGENT || 'ContentIntelligenceTool/1.0';
   const results = [];
 
-  for (const sub of nicheConfig.subreddits) {
+  for (let i = 0; i < nicheConfig.subreddits.length; i++) {
+    const sub = nicheConfig.subreddits[i];
+    if (i > 0) await delay(1500); // Be polite between requests
+
     try {
-      const res = await fetch(`https://oauth.reddit.com/r/${encodeURIComponent(sub)}/hot?limit=10`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'User-Agent': userAgent,
-        },
-      });
+      const res = await fetch(
+        `https://www.reddit.com/r/${encodeURIComponent(sub)}/hot.json?limit=15`,
+        { headers: { 'User-Agent': UA } }
+      );
 
       if (!res.ok) continue;
       const data = await res.json();
@@ -54,6 +27,7 @@ async function getTrending(nicheConfig) {
       if (data?.data?.children) {
         data.data.children.forEach((child) => {
           const post = child.data;
+          if (post.stickied) return; // Skip pinned posts
           results.push({
             id: post.id,
             title: post.title,
@@ -62,7 +36,10 @@ async function getTrending(nicheConfig) {
             comments: post.num_comments,
             author: post.author,
             subreddit: post.subreddit_name_prefixed,
-            thumbnail: post.thumbnail !== 'self' && post.thumbnail !== 'default' ? post.thumbnail : null,
+            thumbnail:
+              post.thumbnail && post.thumbnail !== 'self' && post.thumbnail !== 'default' && post.thumbnail !== 'nsfw'
+                ? post.thumbnail
+                : null,
             time: new Date(post.created_utc * 1000).toISOString(),
             platform: 'reddit',
             type: 'post',
@@ -74,9 +51,8 @@ async function getTrending(nicheConfig) {
     }
   }
 
-  // Sort by score descending, return top 15
   results.sort((a, b) => b.score - a.score);
-  return results.slice(0, 15);
+  return results.slice(0, 20);
 }
 
 module.exports = { getTrending };
