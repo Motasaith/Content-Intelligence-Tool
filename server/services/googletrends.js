@@ -1,64 +1,86 @@
 // Google Trends — FREE, no API key needed
-// Uses the public RSS feed for daily trending searches
+// Uses public RSS feeds for daily trending searches across multiple regions
 const fetch = require('node-fetch');
 
-const TRENDS_RSS = 'https://trends.google.com/trending/rss?geo=US';
+// Multiple regions to get more trending topics
+const TRENDS_FEEDS = [
+  'https://trends.google.com/trending/rss?geo=US',
+  'https://trends.google.com/trending/rss?geo=GB',
+  'https://trends.google.com/trending/rss?geo=IN',
+];
 
 async function getTrending(nicheConfig) {
   const { keywords } = nicheConfig;
   const results = [];
+  const seenTitles = new Set();
+
+  // Build regex patterns with word boundaries to avoid false positives
+  const keywordPatterns = keywords.map((k) => new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'));
+
+  const feedPromises = TRENDS_FEEDS.map(async (feedUrl) => {
+    try {
+      const res = await fetch(feedUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        },
+      });
+
+      if (!res.ok) return [];
+      const xml = await res.text();
+
+      const items = xml.match(/<item>([\s\S]*?)<\/item>/g) || [];
+      const matched = [];
+
+      for (const item of items) {
+        const title = extractTag(item, 'title');
+        if (seenTitles.has(title.toLowerCase())) continue;
+
+        const link = extractTag(item, 'link');
+        const traffic = extractTag(item, 'ht:approx_traffic');
+        const description = extractTag(item, 'description');
+        const pubDate = extractTag(item, 'pubDate');
+        const newsItems = extractNewsItems(item);
+
+        // Only include items relevant to the niche (word-boundary matching)
+        const fullText = `${title} ${cleanHtml(description)}`;
+        const isRelevant = keywordPatterns.some((re) => re.test(fullText));
+
+        if (!isRelevant) continue;
+
+        seenTitles.add(title.toLowerCase());
+        matched.push({
+          id: `gt-${title.replace(/\s+/g, '-').toLowerCase()}`,
+          title,
+          url: link || `https://trends.google.com/trending?q=${encodeURIComponent(title)}`,
+          score: parseTraffic(traffic),
+          traffic: traffic || 'N/A',
+          description: cleanHtml(description).slice(0, 200),
+          time: pubDate ? new Date(pubDate).toISOString() : new Date().toISOString(),
+          relatedNews: newsItems.slice(0, 2),
+          isNicheRelevant: true,
+          platform: 'googletrends',
+          type: 'trend',
+        });
+      }
+      return matched;
+    } catch (e) {
+      return [];
+    }
+  });
 
   try {
-    const res = await fetch(TRENDS_RSS, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      },
-    });
-
-    if (!res.ok) throw new Error('Google Trends RSS failed');
-    const xml = await res.text();
-
-    // Simple XML parsing for RSS items
-    const items = xml.match(/<item>([\s\S]*?)<\/item>/g) || [];
-    const lowerKeywords = keywords.map((k) => k.toLowerCase());
-
-    for (const item of items) {
-      const title = extractTag(item, 'title');
-      const link = extractTag(item, 'link');
-      const traffic = extractTag(item, 'ht:approx_traffic');
-      const description = extractTag(item, 'description');
-      const pubDate = extractTag(item, 'pubDate');
-      const newsItems = extractNewsItems(item);
-
-      // Check relevance to niche
-      const text = `${title} ${description}`.toLowerCase();
-      const isRelevant = lowerKeywords.some((kw) => text.includes(kw));
-
-      results.push({
-        id: `gt-${title.replace(/\s+/g, '-').toLowerCase()}`,
-        title,
-        url: link || `https://trends.google.com/trending?q=${encodeURIComponent(title)}`,
-        score: parseTraffic(traffic),
-        traffic: traffic || 'N/A',
-        description: cleanHtml(description).slice(0, 200),
-        time: pubDate ? new Date(pubDate).toISOString() : new Date().toISOString(),
-        relatedNews: newsItems.slice(0, 2),
-        isNicheRelevant: isRelevant,
-        platform: 'googletrends',
-        type: 'trend',
-      });
+    const feedResults = await Promise.all(feedPromises);
+    for (const items of feedResults) {
+      results.push(...items);
     }
   } catch (e) {
     throw new Error(`Google Trends failed: ${e.message}`);
   }
 
-  // Sort: niche-relevant first, then by traffic
-  results.sort((a, b) => {
-    if (a.isNicheRelevant !== b.isNicheRelevant) return b.isNicheRelevant ? 1 : -1;
-    return b.score - a.score;
-  });
+  // Sort by traffic
+  results.sort((a, b) => b.score - a.score);
 
-  return results.slice(0, 20);
+  return results.slice(0, 15);
 }
 
 function extractTag(xml, tag) {
