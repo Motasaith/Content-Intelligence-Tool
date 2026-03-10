@@ -7,6 +7,7 @@ const tmdbService = require('../services/tmdb');
 const youtubeService = require('../services/youtube');
 const googleTrendsService = require('../services/googletrends');
 const githubService = require('../services/github');
+const newsService = require('../services/news');
 
 const router = express.Router();
 
@@ -18,6 +19,7 @@ const SERVICES = {
   youtube: youtubeService,
   googletrends: googleTrendsService,
   github: githubService,
+  news: newsService,
 };
 
 // GET /api/trending/:niche - Get all trending data for a niche

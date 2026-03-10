@@ -29,6 +29,7 @@ app.get('/api/health', (req, res) => {
     mastodon: true,     // Free public API
     googletrends: true, // Free RSS feed
     github: true,       // Free page scraping
+    news: !!process.env.NEWS_API_KEY,
     youtube: !!process.env.YOUTUBE_API_KEY,
     tmdb: !!process.env.TMDB_API_KEY,
   };

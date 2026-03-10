@@ -27,6 +27,7 @@ const PLATFORM_LABELS = {
   tmdb: 'TMDB',
   googletrends: 'Google Trends',
   github: 'GitHub',
+  news: 'News',
 };
 
 export default function ContentCard({ item }) {
@@ -39,8 +40,8 @@ export default function ContentCard({ item }) {
   return (
     <div className="content-card" onClick={handleClick} role="button" tabIndex={0}>
       <div className="card-header">
-        {/* Thumbnail for YouTube */}
-        {item.thumbnail && item.platform === 'youtube' && (
+        {/* Thumbnail for YouTube & News */}
+        {item.thumbnail && (item.platform === 'youtube' || item.platform === 'news') && (
           <img
             className="card-thumbnail"
             src={item.thumbnail}
@@ -144,6 +145,13 @@ export default function ContentCard({ item }) {
         {item.subreddit && (
           <span className="meta-badge" style={{ color: '#f97316' }}>
             {item.subreddit}
+          </span>
+        )}
+
+        {/* News source */}
+        {item.source && item.platform === 'news' && (
+          <span className="meta-badge channel">
+            📰 {item.source}
           </span>
         )}
 

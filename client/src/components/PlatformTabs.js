@@ -4,6 +4,7 @@ const PLATFORMS = [
   { id: 'all', label: 'All', icon: '🌐' },
   { id: 'googletrends', label: 'Google Trends', icon: '📈' },
   { id: 'reddit', label: 'Reddit', icon: '🟠' },
+  { id: 'news', label: 'News', icon: '📰' },
   { id: 'youtube', label: 'YouTube', icon: '🔴' },
   { id: 'hackernews', label: 'HackerNews', icon: '🟧' },
   { id: 'github', label: 'GitHub', icon: '🐙' },
